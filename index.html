@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#173b2a">
     <meta name="description" content="Testy dla kandydatów na instruktorów nauki jazdy">
 
-    <title>Kurs instruktora — Testy</title>
+    <title>Kurs instruktora — Testy i nauka</title>
 
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -158,6 +158,13 @@
             line-height: 1.6;
             max-width: 620px;
             margin: 12px auto 28px;
+        }
+
+        .start-actions {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 12px;
         }
 
         .status {
@@ -419,6 +426,30 @@
             border-radius: 12px;
         }
 
+        /* Tryb nauki */
+
+        .learning-info {
+            margin-top: 18px;
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .repeat-label {
+            display: inline-block;
+            margin-bottom: 12px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: var(--info-bg);
+            color: var(--missed);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
         /* Ekran statystyk */
 
         .stats-card {
@@ -517,11 +548,13 @@
                 border-radius: 15px;
             }
 
-            .actions {
+            .actions,
+            .start-actions {
                 flex-direction: column;
             }
 
-            .actions .btn {
+            .actions .btn,
+            .start-actions .btn {
                 width: 100%;
             }
 
@@ -545,7 +578,7 @@
         <header class="main-header">
             <div>
                 <div class="brand">Kurs instruktora</div>
-                <h1>Testy</h1>
+                <h1>Testy i nauka</h1>
             </div>
 
             <button
@@ -564,14 +597,28 @@
                 <h2>Sprawdź swoją wiedzę</h2>
 
                 <p>
-                    Test składa się z <strong>20 pytań</strong> losowanych z bazy.
-                    W pytaniach może występować więcej niż jedna prawidłowa odpowiedź.
-                    Odpowiedź zostanie oceniona dopiero po zatwierdzeniu.
+                    Rozwiąż test składający się z
+                    <strong>20 losowych pytań</strong>
+                    lub wybierz naukę bez limitu pytań.
+                    W pytaniach może występować więcej niż jedna
+                    prawidłowa odpowiedź.
+                    Odpowiedź zostanie oceniona po zatwierdzeniu.
                 </p>
 
-                <button id="startButton" class="btn btn-primary" disabled>
-                    Rozpocznij test
-                </button>
+                <div class="start-actions">
+                    <button id="startButton" class="btn btn-primary" disabled>
+                        Rozpocznij test
+                    </button>
+
+                    <button id="learnButton" class="btn btn-secondary" disabled>
+                        Nauka — pytanie po pytaniu
+                    </button>
+                </div>
+
+                <div id="learningInfo" class="learning-info">
+                    W trybie nauki błędne odpowiedzi są zapamiętywane
+                    i wracają po kilku kolejnych pytaniach.
+                </div>
 
                 <div id="loadStatus" class="status">
                     Ładowanie bazy pytań…
@@ -579,7 +626,7 @@
             </div>
         </section>
 
-        <!-- Ekran testu -->
+        <!-- Ekran testu i nauki -->
 
         <section id="testScreen" class="screen">
             <div class="topbar">
@@ -587,22 +634,33 @@
                 <span id="questionId"></span>
             </div>
 
-            <div class="progress">
+            <div id="progressBar" class="progress">
                 <div id="progressFill" class="progress-fill"></div>
             </div>
 
             <div class="card">
                 <div id="questionNumber" class="question-number"></div>
+
+                <div id="repeatLabel" class="repeat-label" hidden>
+                    ↻ Powtórka błędnego pytania
+                </div>
+
                 <h2 id="questionText" class="question"></h2>
 
                 <div id="answers" class="answers"></div>
 
                 <div id="preImageBox" class="image-box">
                     <div class="info-label">Ilustracja</div>
-                    <img id="preQuestionImage" src="" alt="Ilustracja do pytania">
+                    <img id="preQuestionImage" alt="Ilustracja do pytania">
                 </div>
 
                 <div class="actions">
+                    <button id="finishLearningButton"
+                            class="btn btn-secondary"
+                            hidden>
+                        Zakończ naukę
+                    </button>
+
                     <button id="confirmButton" class="btn btn-primary">
                         Zatwierdź odpowiedź
                     </button>
@@ -624,8 +682,10 @@
 
                     <div id="postImageBox" class="image-box">
                         <div class="info-label">Ilustracja</div>
-                        <img id="postQuestionImage" src="" alt="Ilustracja do pytania">
+                        <img id="postQuestionImage" alt="Ilustracja do pytania">
                     </div>
+
+                    <div id="repeatMessage" class="learning-info" hidden></div>
 
                     <div class="actions">
                         <button id="nextButton" class="btn btn-primary">
@@ -640,10 +700,12 @@
 
         <section id="statsScreen" class="screen">
             <div class="card stats-card">
-                <h2>Podsumowanie testu</h2>
+                <h2 id="statsHeading">Podsumowanie testu</h2>
 
                 <div id="statsPercentage" class="stats-score">0%</div>
-                <p class="stats-subtitle">Twój wynik z tego testu</p>
+                <p id="statsSubtitle" class="stats-subtitle">
+                    Twój wynik z tego testu
+                </p>
 
                 <div class="stats-progress">
                     <div id="statsProgressFill" class="stats-progress-fill"></div>
@@ -693,10 +755,14 @@
 
         const EXCEL_FILE = "Baza_danych.xlsx";
         const QUESTIONS_PER_TEST = 20;
-        const APP_VERSION = "2026-10-16-5";
+        const APP_VERSION = "2026-12-01-1";
 
         const THEME_STORAGE_KEY = "kurs_instruktora_tryb_nocny";
         const STATISTICS_STORAGE_KEY = "kurs_instruktora_statystyki";
+        const REPEAT_STORAGE_KEY = "kurs_instruktora_powtorki";
+
+        // Po ilu kolejnych odpowiedziach wraca błędne pytanie.
+        const REPEAT_AFTER = 3;
 
 
         // ========================================
@@ -712,6 +778,21 @@
         let testStartedAt = null;
         let testResults = [];
 
+        // Dostępne tryby: test oraz learning.
+        let currentMode = "test";
+
+        // Kolejka pytań w trybie nauki.
+        let learningPool = [];
+
+        // Zapamiętane błędne pytania.
+        let repeatQueue = loadRepeatQueue();
+
+        // Czy aktualne pytanie jest powtórką.
+        let isRepeatQuestion = false;
+
+        // Zabezpieczenie przed podwójnym zatwierdzeniem.
+        let answerConfirmed = false;
+
 
         // ========================================
         // ELEMENTY HTML
@@ -724,9 +805,15 @@
         const statsScreen = $("statsScreen");
 
         const startButton = $("startButton");
+        const learnButton = $("learnButton");
         const confirmButton = $("confirmButton");
         const nextButton = $("nextButton");
         const loadStatus = $("loadStatus");
+
+        const finishLearningButton = $("finishLearningButton");
+        const learningInfo = $("learningInfo");
+        const repeatLabel = $("repeatLabel");
+        const repeatMessage = $("repeatMessage");
 
         const questionCounter = $("questionCounter");
         const questionId = $("questionId");
@@ -734,6 +821,7 @@
         const questionText = $("questionText");
         const answersContainer = $("answers");
         const progressFill = $("progressFill");
+        const progressBar = $("progressBar");
 
         const result = $("result");
         const resultTitle = $("resultTitle");
@@ -764,15 +852,27 @@
         document.addEventListener("DOMContentLoaded", initTheme);
 
         startButton.addEventListener("click", startTest);
+        learnButton.addEventListener("click", startLearning);
         confirmButton.addEventListener("click", confirmAnswer);
         nextButton.addEventListener("click", showNextQuestion);
         themeToggle.addEventListener("click", toggleTheme);
 
-        $("restartButton").addEventListener("click", startTest);
+        finishLearningButton.addEventListener("click", showTestFinished);
+
+        $("restartButton").addEventListener("click", () => {
+            if (currentMode === "learning") {
+                startLearning();
+            } else {
+                startTest();
+            }
+        });
 
         $("backButton").addEventListener("click", () => {
             statsScreen.classList.remove("active");
+            testScreen.classList.remove("active");
             startScreen.classList.add("active");
+
+            updateLearningInfo();
 
             window.scrollTo({
                 top: 0,
@@ -844,7 +944,9 @@
                 );
 
                 if (!response.ok) {
-                    throw new Error(`Nie udało się znaleźć pliku ${EXCEL_FILE}.`);
+                    throw new Error(
+                        `Nie udało się znaleźć pliku ${EXCEL_FILE}.`
+                    );
                 }
 
                 const arrayBuffer = await response.arrayBuffer();
@@ -947,8 +1049,26 @@
                     );
                 }
 
-                loadStatus.textContent = `Załadowano ${allQuestions.length} pytań.`;
+                // Usuwamy z kolejki powtórek pytania,
+                // których nie ma już w aktualnej bazie.
+
+                const validKeys = new Set(
+                    allQuestions.map(getQuestionKey)
+                );
+
+                repeatQueue = repeatQueue.filter(
+                    item => validKeys.has(item.key)
+                );
+
+                saveRepeatQueue();
+
+                loadStatus.textContent =
+                    `Załadowano ${allQuestions.length} pytań.`;
+
                 startButton.disabled = false;
+                learnButton.disabled = false;
+
+                updateLearningInfo();
 
             } catch (error) {
                 console.error(error);
@@ -957,6 +1077,7 @@
                 loadStatus.classList.add("error");
 
                 startButton.disabled = true;
+                learnButton.disabled = true;
             }
         }
 
@@ -1062,6 +1183,10 @@
                 return;
             }
 
+            currentMode = "test";
+            currentQuestion = null;
+            isRepeatQuestion = false;
+
             const pool = [...allQuestions];
 
             shuffle(pool);
@@ -1075,6 +1200,9 @@
             testResults = [];
             testStartedAt = Date.now();
 
+            progressBar.hidden = false;
+            finishLearningButton.hidden = true;
+
             statsScreen.classList.remove("active");
             startScreen.classList.remove("active");
             testScreen.classList.add("active");
@@ -1084,37 +1212,267 @@
 
 
         // ========================================
+        // ROZPOCZĘCIE NAUKI
+        // ========================================
+
+        function startLearning() {
+            if (!allQuestions.length) {
+                return;
+            }
+
+            currentMode = "learning";
+            currentQuestion = null;
+            currentQuestionIndex = 0;
+            testResults = [];
+            testStartedAt = Date.now();
+
+            learningPool = shuffle([...allQuestions]);
+
+            progressBar.hidden = true;
+            finishLearningButton.hidden = false;
+
+            statsScreen.classList.remove("active");
+            startScreen.classList.remove("active");
+            testScreen.classList.add("active");
+
+            showQuestion();
+        }
+
+
+        // ========================================
+        // ZAPAMIĘTYWANIE BŁĘDNYCH PYTAŃ
+        // ========================================
+
+        function getQuestionKey(question) {
+            // Jeżeli pytanie nie ma ID,
+            // używamy jego treści i odpowiedzi.
+
+            return question.id
+                ? `id:${question.id}`
+                : `question:${JSON.stringify([
+                    question.question,
+                    question.answers
+                ])}`;
+        }
+
+        function loadRepeatQueue() {
+            try {
+                const saved = JSON.parse(
+                    localStorage.getItem(REPEAT_STORAGE_KEY) || "[]"
+                );
+
+                if (!Array.isArray(saved)) {
+                    return [];
+                }
+
+                return saved.filter(item =>
+                    item &&
+                    typeof item.key === "string" &&
+                    Number.isFinite(item.remaining)
+                );
+
+            } catch {
+                return [];
+            }
+        }
+
+        function saveRepeatQueue() {
+            try {
+                localStorage.setItem(
+                    REPEAT_STORAGE_KEY,
+                    JSON.stringify(repeatQueue)
+                );
+            } catch (error) {
+                console.error("Nie udało się zapisać powtórek.", error);
+            }
+        }
+
+        function updateRepeatQueue(question, isCorrect) {
+            const key = getQuestionKey(question);
+
+            // Każda kolejna odpowiedź przybliża
+            // termin powtórki pozostałych pytań.
+
+            repeatQueue.forEach(item => {
+                if (item.key !== key) {
+                    item.remaining = Math.max(
+                        0,
+                        item.remaining - 1
+                    );
+                }
+            });
+
+            // Usuwamy poprzedni wpis tego pytania.
+
+            repeatQueue = repeatQueue.filter(
+                item => item.key !== key
+            );
+
+            // Jeżeli odpowiedź była błędna,
+            // pytanie ponownie trafia do kolejki.
+
+            if (!isCorrect) {
+                repeatQueue.push({
+                    key: key,
+                    remaining: REPEAT_AFTER
+                });
+            }
+
+            // Poprawna odpowiedź usuwa pytanie z kolejki.
+
+            saveRepeatQueue();
+            updateLearningInfo();
+        }
+
+        function updateLearningInfo() {
+            const count = repeatQueue.length;
+
+            learningInfo.textContent = count > 0
+                ? `Zapamiętane pytania do powtórki: ${count}.`
+                : "W trybie nauki błędne odpowiedzi są zapamiętywane i wracają po kilku kolejnych pytaniach.";
+        }
+
+
+        // ========================================
+        // WYBIERANIE PYTAŃ W TRYBIE NAUKI
+        // ========================================
+
+        function getNextLearningQuestion() {
+            const previousKey = currentQuestion
+                ? getQuestionKey(currentQuestion)
+                : null;
+
+            // Najpierw szukamy błędnego pytania,
+            // którego termin powtórki już nadszedł.
+
+            const readyRepeat = repeatQueue.find(item =>
+                item.remaining <= 0 &&
+                item.key !== previousKey
+            );
+
+            if (readyRepeat) {
+                const question = allQuestions.find(
+                    item => getQuestionKey(item) === readyRepeat.key
+                );
+
+                if (question) {
+                    isRepeatQuestion = true;
+
+                    learningPool = learningPool.filter(
+                        item => getQuestionKey(item) !== readyRepeat.key
+                    );
+
+                    return question;
+                }
+            }
+
+            // Jeśli nie ma gotowej powtórki,
+            // pobieramy kolejne zwykłe pytanie.
+
+            const pendingKeys = new Set(
+                repeatQueue.map(item => item.key)
+            );
+
+            let index = learningPool.findIndex(question =>
+                getQuestionKey(question) !== previousKey &&
+                !pendingKeys.has(getQuestionKey(question))
+            );
+
+            // Po przejściu przez pulę losujemy ją ponownie.
+
+            if (index === -1) {
+                learningPool = shuffle([...allQuestions]);
+
+                index = learningPool.findIndex(question =>
+                    getQuestionKey(question) !== previousKey &&
+                    !pendingKeys.has(getQuestionKey(question))
+                );
+            }
+
+            // Zabezpieczenie dla małych baz lub sytuacji,
+            // gdy wszystkie pytania oczekują na powtórkę.
+
+            if (index === -1) {
+                index = learningPool.findIndex(
+                    question => getQuestionKey(question) !== previousKey
+                );
+            }
+
+            if (index === -1) {
+                index = 0;
+            }
+
+            const question = learningPool.splice(index, 1)[0];
+
+            isRepeatQuestion = pendingKeys.has(
+                getQuestionKey(question)
+            );
+
+            return question;
+        }
+
+
+        // ========================================
         // WYŚWIETLANIE PYTANIA
         // ========================================
 
         function showQuestion() {
-            currentQuestion = testQuestions[currentQuestionIndex];
+            if (currentMode === "learning") {
+                currentQuestion = getNextLearningQuestion();
+            } else {
+                currentQuestion = testQuestions[currentQuestionIndex];
+                isRepeatQuestion = false;
+            }
+
             selectedAnswers = [];
+            answerConfirmed = false;
 
             result.classList.remove("visible");
             confirmButton.disabled = false;
 
-            questionCounter.textContent =
-                `Pytanie ${currentQuestionIndex + 1} z ${testQuestions.length}`;
+            repeatMessage.hidden = true;
+            repeatLabel.hidden = !isRepeatQuestion;
+
+            if (currentMode === "learning") {
+                questionCounter.textContent =
+                    `Nauka • Pytanie ${currentQuestionIndex + 1}`;
+
+                questionNumber.textContent =
+                    `Pytanie ${currentQuestionIndex + 1}`;
+
+                nextButton.textContent = "Następne pytanie";
+
+            } else {
+                questionCounter.textContent =
+                    `Pytanie ${currentQuestionIndex + 1} z ${testQuestions.length}`;
+
+                questionNumber.textContent =
+                    `Pytanie ${currentQuestionIndex + 1}`;
+
+                progressFill.style.width =
+                    `${((currentQuestionIndex + 1) / testQuestions.length) * 100}%`;
+
+                nextButton.textContent =
+                    currentQuestionIndex === testQuestions.length - 1
+                        ? "Zobacz wynik"
+                        : "Następne pytanie";
+            }
 
             questionId.textContent = currentQuestion.id
                 ? `ID: ${currentQuestion.id}`
                 : "";
 
-            questionNumber.textContent =
-                `Pytanie ${currentQuestionIndex + 1}`;
-
             questionText.textContent = currentQuestion.question;
-
-            progressFill.style.width =
-                `${((currentQuestionIndex + 1) / testQuestions.length) * 100}%`;
 
             hideImage(preImageBox, preQuestionImage);
             hideImage(postImageBox, postQuestionImage);
 
             renderAnswers();
 
-            if (currentQuestion.image && currentQuestion.imageMoment === "PRZED") {
+            if (
+                currentQuestion.image &&
+                currentQuestion.imageMoment === "PRZED"
+            ) {
                 showImage(
                     preImageBox,
                     preQuestionImage,
@@ -1167,6 +1525,10 @@
         }
 
         function handleAnswerSelection(event) {
+            if (answerConfirmed) {
+                return;
+            }
+
             const letter = event.target.value;
 
             if (event.target.checked) {
@@ -1188,6 +1550,10 @@
         // ========================================
 
         function confirmAnswer() {
+            if (answerConfirmed) {
+                return;
+            }
+
             if (selectedAnswers.length === 0) {
                 alert("Najpierw zaznacz odpowiedź.");
                 return;
@@ -1203,17 +1569,24 @@
 
             const correct = arraysEqual(selected, correctAnswers);
 
+            answerConfirmed = true;
+
             testResults.push({
                 id: currentQuestion.id,
                 correct
             });
 
+            disableAnswerInputs();
+            confirmButton.disabled = true;
+
+            // Zapamiętujemy błędy zarówno w teście,
+            // jak i w trybie nauki.
+
+            updateRepeatQueue(currentQuestion, correct);
+
             showResult(correct);
 
             saveAnswerStatistic(currentQuestion.id, correct);
-            disableAnswerInputs();
-
-            confirmButton.disabled = true;
         }
 
         function disableAnswerInputs() {
@@ -1286,12 +1659,35 @@
 
             hideImage(postImageBox, postQuestionImage);
 
-            if (currentQuestion.image && currentQuestion.imageMoment === "PO") {
+            if (
+                currentQuestion.image &&
+                currentQuestion.imageMoment === "PO"
+            ) {
                 showImage(
                     postImageBox,
                     postQuestionImage,
                     currentQuestion.image
                 );
+            }
+
+            // Informacja o zapamiętaniu błędnej odpowiedzi.
+
+            if (!isCorrect) {
+                repeatMessage.hidden = false;
+
+                repeatMessage.textContent =
+                    currentMode === "learning"
+                        ? "↻ Pytanie zapisane. Wróci do Ciebie po kilku kolejnych pytaniach."
+                        : "↻ Pytanie zapisane do powtórki w trybie nauki.";
+
+            } else if (isRepeatQuestion) {
+                repeatMessage.hidden = false;
+
+                repeatMessage.textContent =
+                    "✓ Poprawiona odpowiedź. Pytanie usunięto z kolejki powtórek.";
+
+            } else {
+                repeatMessage.hidden = true;
             }
 
             result.scrollIntoView({
@@ -1322,6 +1718,9 @@
         }
 
         function hideImage(imageBox, imageElement) {
+            imageElement.onload = null;
+            imageElement.onerror = null;
+
             imageBox.classList.remove("visible");
             imageElement.removeAttribute("src");
             imageElement.alt = "Ilustracja do pytania";
@@ -1329,10 +1728,25 @@
 
 
         // ========================================
-        // KOLEJNE PYTANIE I ZAKOŃCZENIE TESTU
+        // KOLEJNE PYTANIE I ZAKOŃCZENIE
         // ========================================
 
         function showNextQuestion() {
+            if (!answerConfirmed) {
+                return;
+            }
+
+            // Tryb nauki nie ma limitu pytań.
+
+            if (currentMode === "learning") {
+                currentQuestionIndex++;
+                showQuestion();
+                return;
+            }
+
+            // Zwykły test kończy się po 20 pytaniach
+            // lub po wykorzystaniu całej mniejszej bazy.
+
             if (currentQuestionIndex < testQuestions.length - 1) {
                 currentQuestionIndex++;
                 showQuestion();
@@ -1356,7 +1770,9 @@
 
             const elapsedSeconds = Math.max(
                 0,
-                Math.floor((Date.now() - (testStartedAt || Date.now())) / 1000)
+                Math.floor(
+                    (Date.now() - (testStartedAt || Date.now())) / 1000
+                )
             );
 
             const minutes = String(
@@ -1375,24 +1791,49 @@
             statsTotal.textContent = total;
             statsTime.textContent = `${minutes}:${seconds}`;
 
-            if (percentage === 100) {
-                statsMessage.textContent =
-                    "Świetnie! Wszystkie odpowiedzi są poprawne. Tak trzymaj!";
+            // Podsumowanie zależne od wybranego trybu.
 
-            } else if (percentage >= 80) {
-                statsMessage.textContent =
-                    "Bardzo dobry wynik! Jesteś na dobrej drodze — " +
-                    "powtórz jeszcze pytania, które sprawiły trudność.";
+            if (currentMode === "learning") {
+                $("statsHeading").textContent = "Podsumowanie nauki";
 
-            } else if (percentage >= 60) {
+                $("statsSubtitle").textContent =
+                    "Twój wynik z tej sesji nauki";
+
+                $("restartButton").textContent =
+                    "Kontynuuj naukę";
+
                 statsMessage.textContent =
-                    "Całkiem nieźle, ale warto jeszcze poćwiczyć. " +
-                    "Zwróć uwagę na pytania, na które odpowiedź była błędna.";
+                    `Pytania oczekujące na powtórkę: ${repeatQueue.length}. ` +
+                    "Twoje błędne odpowiedzi zostały zapamiętane.";
 
             } else {
-                statsMessage.textContent =
-                    "Potraktuj ten wynik jako wskazówkę, czego warto się pouczyć. " +
-                    "Kolejny test to szansa na poprawę!";
+                $("statsHeading").textContent = "Podsumowanie testu";
+
+                $("statsSubtitle").textContent =
+                    "Twój wynik z tego testu";
+
+                $("restartButton").textContent =
+                    "Rozwiąż kolejny test";
+
+                if (percentage === 100) {
+                    statsMessage.textContent =
+                        "Świetnie! Wszystkie odpowiedzi są poprawne. Tak trzymaj!";
+
+                } else if (percentage >= 80) {
+                    statsMessage.textContent =
+                        "Bardzo dobry wynik! Jesteś na dobrej drodze — " +
+                        "powtórz jeszcze pytania, które sprawiły trudność.";
+
+                } else if (percentage >= 60) {
+                    statsMessage.textContent =
+                        "Całkiem nieźle, ale warto jeszcze poćwiczyć. " +
+                        "Zwróć uwagę na pytania, na które odpowiedź była błędna.";
+
+                } else {
+                    statsMessage.textContent =
+                        "Potraktuj ten wynik jako wskazówkę, czego warto się pouczyć. " +
+                        "Kolejny test to szansa na poprawę!";
+                }
             }
 
             testScreen.classList.remove("active");
@@ -1406,7 +1847,8 @@
 
 
         // ========================================
-        // STATYSTYKI ODPOWIEDZI ZAPISYWANE W PRZEGLĄDARCE
+        // STATYSTYKI ODPOWIEDZI
+        // ZAPISYWANE W PRZEGLĄDARCE
         // ========================================
 
         function saveAnswerStatistic(id, isCorrect) {
@@ -1445,10 +1887,17 @@
 
             statistics[id].lastSolved = new Date().toISOString();
 
-            localStorage.setItem(
-                STATISTICS_STORAGE_KEY,
-                JSON.stringify(statistics)
-            );
+            try {
+                localStorage.setItem(
+                    STATISTICS_STORAGE_KEY,
+                    JSON.stringify(statistics)
+                );
+            } catch (error) {
+                console.error(
+                    "Nie udało się zapisać statystyk.",
+                    error
+                );
+            }
         }
 
 
